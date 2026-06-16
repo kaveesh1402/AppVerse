@@ -1,7 +1,7 @@
 import React, { useState, useContext } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, LayoutTemplate, User, Settings, AlertTriangle } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 
 const Register = () => {
@@ -26,130 +26,138 @@ const Register = () => {
   };
 
   const ROLES = [
-    { id: 'USER',      label: 'User',      desc: 'Browse & download apps',  icon: '👤' },
-    { id: 'DEVELOPER', label: 'Developer', desc: 'Publish & manage apps',   icon: '⚙️' },
+    { id: 'USER',      label: 'User',      desc: 'Browse & download apps',  icon: User },
+    { id: 'DEVELOPER', label: 'Developer', desc: 'Publish & manage apps',   icon: Settings },
   ];
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
-      background: 'radial-gradient(ellipse 70% 50% at 50% 0%, rgba(191,90,242,.08) 0%, transparent 100%)',
-    }}>
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden bg-[#05050A]">
+      {/* Ambient background glows */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-purple-500/10 blur-[120px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-pink-500/10 blur-[120px] rounded-full pointer-events-none" />
+      
       <motion.div
-        initial={{ opacity: 0, y: 24 }}
+        initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45 }}
-        style={{ width: '100%', maxWidth: 400 }}
+        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-md relative z-10"
       >
         {/* Logo */}
-        <div style={{ textAlign: 'center', marginBottom: 36 }}>
-          <div style={{
-            width: 60, height: 60, borderRadius: 16,
-            background: 'linear-gradient(145deg,#bf5af2,#ff2d55)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', fontWeight: 800, fontSize: 22,
-            boxShadow: '0 12px 40px rgba(191,90,242,.3)',
-            margin: '0 auto 20px',
-          }}>A</div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--text)' }}>
-            Create your account
+        <div className="text-center mb-8">
+          <motion.div 
+            whileHover={{ scale: 1.05, rotate: -5 }}
+            className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white mx-auto mb-6 shadow-[0_0_30px_rgba(168,85,247,0.4)]"
+          >
+            <LayoutTemplate size={32} />
+          </motion.div>
+          <h1 className="text-3xl font-bold tracking-tight text-white mb-2">
+            Create an Account
           </h1>
-          <p style={{ fontSize: 14, color: 'var(--text-2)', marginTop: 6 }}>
+          <p className="text-zinc-400 font-medium">
             Join the AppVerse community today
           </p>
         </div>
 
-        {/* Error */}
-        {error && (
-          <motion.p initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-            style={{
-              background: 'rgba(255,69,58,.1)', border: '1px solid rgba(255,69,58,.28)',
-              borderRadius: 'var(--r-sm)', padding: '10px 14px',
-              fontSize: 13, color: 'var(--red)', marginBottom: 20, textAlign: 'center',
-            }}>
-            {error}
-          </motion.p>
-        )}
+        <div className="glass-card p-8 md:p-10 shadow-[0_30px_60px_rgba(0,0,0,0.4)]">
+          {/* Error */}
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
+              className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-6 flex items-center gap-2 justify-center text-red-400"
+            >
+              <AlertTriangle size={16} />
+              <span className="text-[14px] font-medium">{error}</span>
+            </motion.div>
+          )}
 
-        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Name */}
-          <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--text-2)', marginBottom: 8 }}>
-              Full name
-            </label>
-            <input type="text" required placeholder="John Appleseed"
-              value={form.name} onChange={set('name')} style={{ padding: '12px 14px' }} />
-          </div>
-
-          {/* Email */}
-          <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--text-2)', marginBottom: 8 }}>
-              Email address
-            </label>
-            <input type="email" required placeholder="you@example.com"
-              value={form.email} onChange={set('email')} style={{ padding: '12px 14px' }} />
-          </div>
-
-          {/* Password */}
-          <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--text-2)', marginBottom: 8 }}>
-              Password <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>(min. 6 chars)</span>
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input type={show ? 'text' : 'password'} required placeholder="••••••••"
-                value={form.password} onChange={set('password')}
-                style={{ padding: '12px 44px 12px 14px' }} />
-              <button type="button" onClick={() => setShow(s => !s)}
-                style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)',
-                  display: 'flex', alignItems: 'center' }}>
-                {show ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
+          <form onSubmit={submit} className="flex flex-col gap-5">
+            {/* Name */}
+            <div>
+              <label className="block text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+                Full Name
+              </label>
+              <input type="text" required placeholder="John Appleseed"
+                value={form.name} onChange={set('name')} 
+                className="w-full bg-black/20 border border-white/10 rounded-xl p-3.5 text-[15px] text-white focus:outline-none focus:border-purple-500/50 transition-colors" 
+              />
             </div>
-          </div>
 
-          {/* Role */}
-          <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--text-2)', marginBottom: 10 }}>
-              Account type
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {ROLES.map(r => (
-                <motion.button
-                  key={r.id} type="button" whileTap={{ scale: 0.97 }}
-                  onClick={() => setForm(f => ({ ...f, role: r.id }))}
-                  style={{
-                    display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
-                    padding: '12px 14px', borderRadius: 'var(--r-sm)', cursor: 'pointer',
-                    background: form.role === r.id ? 'rgba(10,132,255,.12)' : 'rgba(255,255,255,.04)',
-                    border: form.role === r.id ? '1px solid rgba(10,132,255,.4)' : '1px solid var(--border)',
-                    transition: 'all .18s',
-                  }}
-                >
-                  <span style={{ fontSize: 18, marginBottom: 6 }}>{r.icon}</span>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: form.role === r.id ? 'var(--blue-h)' : 'var(--text)' }}>
-                    {r.label}
+            {/* Email */}
+            <div>
+              <label className="block text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+                Email Address
+              </label>
+              <input type="email" required placeholder="you@example.com"
+                value={form.email} onChange={set('email')} 
+                className="w-full bg-black/20 border border-white/10 rounded-xl p-3.5 text-[15px] text-white focus:outline-none focus:border-purple-500/50 transition-colors" 
+              />
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+                Password <span className="text-[11px] font-medium normal-case tracking-normal text-zinc-500">(min. 6 chars)</span>
+              </label>
+              <div className="relative">
+                <input type={show ? 'text' : 'password'} required placeholder="••••••••"
+                  value={form.password} onChange={set('password')}
+                  className="w-full bg-black/20 border border-white/10 rounded-xl p-3.5 pr-12 text-[15px] text-white focus:outline-none focus:border-purple-500/50 transition-colors" 
+                />
+                <button type="button" onClick={() => setShow(s => !s)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors">
+                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {/* Role */}
+            <div className="mt-2">
+              <label className="block text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-3">
+                Account Type
+              </label>
+              <div className="grid grid-cols-2 gap-4">
+                {ROLES.map(r => (
+                  <motion.button
+                    key={r.id} type="button" whileTap={{ scale: 0.97 }}
+                    onClick={() => setForm(f => ({ ...f, role: r.id }))}
+                    className={`flex flex-col items-center p-4 rounded-xl transition-all duration-300 border ${
+                      form.role === r.id 
+                        ? 'bg-purple-500/10 border-purple-500/40 shadow-[0_0_15px_rgba(168,85,247,0.2)]' 
+                        : 'bg-black/20 border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    <r.icon size={24} className={`mb-3 ${form.role === r.id ? 'text-purple-400' : 'text-zinc-500'}`} />
+                    <span className={`text-[14px] font-bold mb-1 ${form.role === r.id ? 'text-white' : 'text-zinc-400'}`}>
+                      {r.label}
+                    </span>
+                    <span className="text-[11px] text-zinc-500 text-center leading-tight">
+                      {r.desc}
+                    </span>
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+
+            {/* Submit */}
+            <motion.button
+              type="submit" whileTap={{ scale: 0.98 }} disabled={loading}
+              className="bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-500 hover:to-pink-400 text-white font-bold rounded-xl w-full py-4 text-[16px] mt-4 shadow-[0_0_20px_rgba(168,85,247,0.3)] hover:shadow-[0_0_30px_rgba(168,85,247,0.5)] border border-purple-400/50 transition-all duration-300"
+              style={{ opacity: loading ? 0.7 : 1 }}
+            >
+              {loading 
+                ? <span className="flex items-center justify-center gap-2">
+                    <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    Creating account…
                   </span>
-                  <span style={{ fontSize: 11, color: 'var(--text-2)', marginTop: 2, textAlign: 'left' }}>{r.desc}</span>
-                </motion.button>
-              ))}
-            </div>
-          </div>
-
-          {/* Submit */}
-          <motion.button
-            type="submit" whileTap={{ scale: 0.97 }} disabled={loading}
-            className="btn-primary"
-            style={{ width: '100%', marginTop: 4, opacity: loading ? 0.65 : 1, padding: 13 }}
-          >
-            {loading ? 'Creating account…' : 'Create account'}
-          </motion.button>
-        </form>
-
-        <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-2)', marginTop: 28 }}>
+                : 'Create Account'
+              }
+            </motion.button>
+          </form>
+        </div>
+        
+        <p className="text-center text-[14px] text-zinc-500 mt-8 font-medium">
           Already have an account?{' '}
-          <Link to="/login" style={{ color: 'var(--blue-h)', fontWeight: 600 }}>Sign in</Link>
+          <Link to="/login" className="text-white hover:text-purple-400 font-bold transition-colors">Sign in here</Link>
         </p>
       </motion.div>
     </div>
