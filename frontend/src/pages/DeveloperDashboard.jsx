@@ -1,430 +1,298 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Package, TrendingUp, CheckCircle, XCircle, Loader2, UploadCloud, BarChart2, LayoutDashboard, Settings } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import {
+  Plus, Edit2, Trash2, X, Code2, Package, Download, BarChart2,
+  CheckCircle, AlertCircle, RefreshCw, Upload
+} from 'lucide-react';
+import appService from '../services/appService';
 import { AuthContext } from '../context/AuthContext';
-import api from '../services/api';
-import { getGradient, getCategoryIcon } from '../components/Navbar';
+import { useToast } from '../context/ToastContext';
+import { getGradient } from '../components/Navbar';
 
-const CATS = [
-  'Productivity','Design','Developer Tools','Finance','Education',
-  'Health & Fitness','Entertainment','Security','Weather','Media','Games',
+const CATEGORIES = [
+  'Productivity', 'Design', 'Developer Tools', 'Finance', 'Education',
+  'Health & Fitness', 'Entertainment', 'Security', 'Weather', 'Media', 'Games'
 ];
-const INIT = { name:'', description:'', category:'Productivity', version:'1.0.0', releaseNotes:'' };
 
-/* ─── Toast ────────────────────────────────────────────────────────── */
-const Toast = ({ toast }) => (
-  <AnimatePresence>
-    {toast && (
-      <motion.div
-        initial={{ opacity:0, y:-20, scale: 0.95 }} 
-        animate={{ opacity:1, y:0, scale: 1 }} 
-        exit={{ opacity:0, y:-20, scale: 0.95 }}
-        style={{
-          position:'fixed', top:80, left:'50%', transform:'translateX(-50%)', zIndex:200,
-          display:'flex', alignItems:'center', gap:12,
-          padding:'14px 20px', borderRadius:'14px',
-          background: toast.type==='success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-          border: `1px solid ${toast.type==='success' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-          boxShadow: `0 10px 40px ${toast.type==='success' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
-          backdropFilter: 'blur(12px)',
-          maxWidth: 480, whiteSpace:'nowrap',
-        }}
-      >
-        {toast.type==='success'
-          ? <CheckCircle size={18} className="text-emerald-400 shrink-0" />
-          : <XCircle    size={18} className="text-red-400 shrink-0" />
-        }
-        <span className="text-[14px] font-medium text-white">{toast.message}</span>
-      </motion.div>
-    )}
-  </AnimatePresence>
+/* ── Input field ────────────────────────────────────────────────────────────── */
+const Field = ({ label, error, children }) => (
+  <div>
+    <label className="block text-[13px] font-semibold text-[#9aa0a6] mb-1.5 uppercase tracking-wide">{label}</label>
+    {children}
+    {error && <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+      <AlertCircle size={12} /> {error}
+    </p>}
+  </div>
 );
 
-/* ─── Stat Card ────────────────────────────────────────────────────── */
-const StatCard = ({ value, label, color, icon: Icon }) => (
-  <motion.div 
-    whileHover={{ y: -4, boxShadow: '0 12px 30px rgba(0,0,0,0.3)' }}
-    className="glass-card flex flex-col justify-between" 
-    style={{ padding: '24px' }}
-  >
-    <div className="flex justify-between items-start mb-6">
-      <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-        <Icon size={22} style={{ color }} />
-      </div>
-      <span className="text-xs font-semibold text-zinc-500 bg-white/5 px-2 py-1 rounded-md">Last 30 days</span>
-    </div>
-    <div>
-      <p style={{ fontSize: 32, fontWeight: 800, color, letterSpacing: '-0.03em', lineHeight: 1 }}>{value}</p>
-      <p className="text-[14px] font-medium text-zinc-400 mt-2">{label}</p>
-    </div>
-  </motion.div>
-);
+const inputClass = "w-full bg-[#202427] border border-[#2a3036] rounded-lg px-4 py-2.5 text-[#f1f3f4] text-sm placeholder:text-[#9aa0a6]/50 focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-glow)] transition-all";
 
-/* ─── Developer Dashboard ──────────────────────────────────────────── */
-const DeveloperDashboard = () => {
-  const { user } = useContext(AuthContext);
-  const [tab, setTab]           = useState('apps');
-  const [myApps, setMyApps]     = useState([]);
-  const [myReviews, setMyReviews] = useState({});
-  const [form, setForm]         = useState(INIT);
-  const [saving, setSaving]     = useState(false);
-  const [loading, setLoading]   = useState(true);
-  const [toast, setToast]       = useState(null);
+/* ── App Form Modal ─────────────────────────────────────────────────────────── */
+const AppFormModal = ({ editApp, onClose, onSuccess }) => {
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+    defaultValues: editApp ? {
+      name: editApp.name, description: editApp.description,
+      category: editApp.category, version: editApp.version,
+      releaseNotes: editApp.releaseNotes || '', iconEmoji: editApp.iconEmoji || ''
+    } : {}
+  });
 
-  const showToast = (type, message) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 4000);
-  };
-
-  const fetchMyApps = async () => {
-    if (!user?.id) return;
-    setLoading(true);
+  const onSubmit = async (data) => {
     try {
-      const res = await api.get('/apps/public/all');
-      const filtered = res.data.filter(a => a.developerId === user.id);
-      setMyApps(filtered);
-      const revs = await Promise.all(filtered.map(a => api.get(`/reviews/app/${a.id}`).catch(() => ({ data: [] }))));
-      const rMap = {};
-      filtered.forEach((a, i) => rMap[a.id] = revs[i].data || []);
-      setMyReviews(rMap);
-    } catch { /* ignore */ }
-    finally { setLoading(false); }
-  };
-
-  useEffect(() => { fetchMyApps(); }, [user]);
-
-  const ch = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
-
-  const submit = async e => {
-    e.preventDefault();
-    if (!form.name.trim() || !form.description.trim()) {
-      showToast('error', 'App name and description are required.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await api.post('/apps/developer/upload', {
-        name: form.name, description: form.description,
-        category: form.category, version: form.version,
-        releaseNotes: form.releaseNotes,
-        developerId: user.id,
-      });
-      showToast('success', `"${form.name}" has been published! 🎉`);
-      setForm(INIT);
-      setTab('apps');
-      await fetchMyApps();
+      if (editApp) {
+        await appService.updateApp(editApp.id, data);
+      } else {
+        await appService.createApp(data);
+      }
+      onSuccess(editApp ? 'updated' : 'created');
+      onClose();
     } catch (err) {
-      showToast('error', err.response?.data?.message || err.response?.data?.error || 'Publish failed. Try again.');
-    } finally { setSaving(false); }
+      const msg = err.response?.data?.message || 'Failed to save app';
+      onSuccess(null, msg);
+    }
   };
-
-  const totalDl = myApps.reduce((s, a) => s + (a.downloadCount || 0), 0);
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-12 pb-32">
-      <Toast toast={toast} />
-
-      {/* ── Header ──────────────────────────────────────────────── */}
-      <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} className="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white mb-3">
-            Developer Console
-          </h1>
-          <p className="text-lg text-zinc-400">
-            Welcome back, <span className="text-blue-400 font-semibold">{user?.name}</span>. Let's build something great.
-          </p>
-        </div>
-        <button onClick={() => setTab('upload')} className="btn-primary w-full md:w-auto self-start">
-          <Plus size={18} /> New App
-        </button>
-      </motion.div>
-
-      {/* ── Stat row ────────────────────────────────────────────── */}
-      <motion.div 
-        initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ delay: 0.1 }}
-        className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12"
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+        className="bg-[#171b1e] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl border border-[#2a3036]"
       >
-        <StatCard value={myApps.length}              label="Published Applications"    color="var(--primary-h)" icon={Package} />
-        <StatCard value={totalDl.toLocaleString()}   label="Total Downloads"          color="var(--green)" icon={TrendingUp} />
-        <StatCard value="4.7"                      label="Average Rating"           color="var(--yellow)" icon={Star} />
+        <div className="flex items-center justify-between p-6 border-b border-[#2a3036] bg-[#202427]/20">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[var(--primary-glow)] flex items-center justify-center">
+              {editApp ? <Edit2 size={16} className="text-[var(--primary)]" /> : <Plus size={16} className="text-[var(--primary)]" />}
+            </div>
+            <h2 className="font-bold text-[#f1f3f4] text-lg">{editApp ? 'Edit App' : 'Publish New App'}</h2>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-[#202427] text-gray-400 hover:text-white transition-colors">
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="p-6 flex flex-col gap-5">
+          <div className="grid grid-cols-2 gap-5">
+            <Field label="App Name" error={errors.name?.message}>
+              <input {...register('name', {
+                required: 'App name is required',
+                minLength: { value: 2, message: 'Min 2 characters' }
+              })} placeholder="My Awesome App" className={inputClass} />
+            </Field>
+            <Field label="Version" error={errors.version?.message}>
+              <input {...register('version', { required: 'Version is required' })}
+                placeholder="1.0.0" className={inputClass} />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-2 gap-5">
+            <Field label="Category" error={errors.category?.message}>
+              <select {...register('category', { required: 'Category is required' })}
+                className={inputClass + ' cursor-pointer'}>
+                <option value="">Select category</option>
+                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </Field>
+            <Field label="Icon Emoji" error={null}>
+              <input {...register('iconEmoji')} placeholder="🚀" className={inputClass} maxLength={4} />
+            </Field>
+          </div>
+
+          <Field label="Description" error={errors.description?.message}>
+            <textarea {...register('description', {
+              required: 'Description is required',
+              minLength: { value: 10, message: 'Min 10 characters' }
+            })} rows={3} placeholder="Describe your app in detail..."
+              className={inputClass + ' resize-none'} />
+          </Field>
+
+          <Field label="Release Notes" error={null}>
+            <textarea {...register('releaseNotes')} rows={2}
+              placeholder="What's new in this version..."
+              className={inputClass + ' resize-none'} />
+          </Field>
+
+          <div className="flex gap-3 pt-4 border-t border-[#2a3036]">
+            <button type="button" onClick={onClose}
+              className="flex-1 py-2.5 rounded-lg border border-[#2a3036] text-[#9aa0a6] text-[14px] font-semibold hover:bg-[#202427] hover:text-[#f1f3f4] transition-all">
+              Cancel
+            </button>
+            <button type="submit" disabled={isSubmitting}
+              className="flex-1 btn-primary py-2.5 text-[14px] disabled:opacity-50">
+              {isSubmitting
+                ? <><RefreshCw size={14} className="animate-spin" /> Saving...</>
+                : <><Upload size={14} /> {editApp ? 'Update App' : 'Publish App'}</>}
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </div>
+  );
+};
+
+/* ── Stat Card ─────────────────────────────────────────────────────────────── */
+const StatCard = ({ icon: Icon, label, value }) => (
+  <div className="bg-[#121821] border border-[#202a37] rounded-xl px-5 py-4 flex items-center justify-between h-[90px] w-full min-w-0">
+    <div className="min-w-0">
+      <p className="text-[#9AA4B2] text-[11px] font-semibold uppercase tracking-wider mb-1">{label}</p>
+      <p className="text-[#FFFFFF] text-2xl font-bold tracking-tight truncate">{value}</p>
+    </div>
+    <div className="w-8 h-8 rounded-lg bg-[#0B0F14] flex items-center justify-center shrink-0 text-[#9AA4B2]">
+      <Icon size={16} />
+    </div>
+  </div>
+);
+
+/* ── Main DeveloperDashboard ────────────────────────────────────────────────── */
+const DeveloperDashboard = () => {
+  const { user } = useContext(AuthContext);
+  const { showToast } = useToast();
+  const [apps, setApps] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modal, setModal] = useState(null); // null | 'create' | {app}
+
+  const fetchApps = async () => {
+    try {
+      setLoading(true);
+      const res = await appService.getMyApps();
+      setApps(res.data);
+    } catch {
+      showToast('Failed to load your apps', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchApps(); }, []);
+
+  const handleModalSuccess = (action, errorMsg) => {
+    if (action) {
+      showToast(`App ${action} successfully! 🎉`, 'success');
+      fetchApps();
+    } else {
+      showToast(errorMsg || 'Operation failed', 'error');
+    }
+  };
+
+  const handleDelete = async (id, name) => {
+    if (!confirm(`Delete "${name}"?`)) return;
+    try {
+      await appService.deleteApp(id);
+      setApps(prev => prev.filter(a => a.id !== id));
+      showToast('App deleted', 'success');
+    } catch {
+      showToast('Failed to delete app', 'error');
+    }
+  };
+
+  const totalDownloads = apps.reduce((sum, a) => sum + (a.downloadCount || 0), 0);
+
+  return (
+    <div className="global-container pb-24 pt-6 animate-fade-in min-w-0">
+      {/* ── Header ── */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3 mb-1">
+              <div className="w-10 h-10 rounded-lg bg-[var(--primary-glow)] flex items-center justify-center">
+                <Code2 size={20} className="text-[var(--primary)]" />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#FFFFFF] tracking-tight">Developer Console</h1>
+            </div>
+            <p className="text-[#9AA4B2] ml-13">Welcome back, <span className="text-[#FFFFFF] font-semibold">{user?.name}</span></p>
+          </div>
+          <button onClick={() => setModal('create')} className="btn-primary shrink-0">
+            <Plus size={18} /> Publish New App
+          </button>
+        </div>
       </motion.div>
 
-      {/* ── Main Content Area ────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row gap-8">
-        
-        {/* ── Sidebar Navigation ─────────────────────────────────── */}
-        <motion.div 
-          initial={{ opacity:0, x:-20 }} animate={{ opacity:1, x:0 }} transition={{ delay: 0.2 }}
-          className="w-full md:w-64 shrink-0 flex flex-col gap-2"
-        >
-          {[
-            { id:'apps', label:'My Portfolio', icon: LayoutDashboard },
-            { id:'upload', label:'Publish New App', icon: UploadCloud },
-            { id:'analytics', label:'Analytics & Reviews', icon: BarChart2 }
-          ].map(t => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex items-center gap-3 px-5 py-4 rounded-xl text-[15px] font-semibold transition-all duration-300 ${
-                tab === t.id 
-                  ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20 shadow-[inset_4px_0_0_var(--primary)]' 
-                  : 'text-zinc-400 hover:bg-white/5 hover:text-white border border-transparent'
-              }`}
-            >
-              <t.icon size={18} className={tab === t.id ? 'text-blue-400' : 'text-zinc-500'} />
-              {t.label}
-            </button>
-          ))}
-        </motion.div>
-
-        {/* ── Panels ───────────────────────────────────────────────── */}
-        <div className="flex-1 min-w-0 relative">
-          <AnimatePresence mode="wait">
-
-            {/* My Apps */}
-            {tab==='apps' && (
-              <motion.div key="apps" initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, y:-10 }} transition={{ duration: 0.2 }}>
-                {loading ? (
-                  <div className="flex justify-center items-center py-32">
-                    <Loader2 size={32} className="text-blue-500 animate-spin" />
-                  </div>
-                ) : myApps.length === 0 ? (
-                  <div className="glass-card flex flex-col items-center justify-center py-24 px-8 text-center border-dashed">
-                    <div className="w-20 h-20 rounded-full bg-blue-500/10 flex items-center justify-center mb-6">
-                      <Package size={32} className="text-blue-400" />
-                    </div>
-                    <h3 className="text-2xl font-bold text-white mb-3">No apps published yet</h3>
-                    <p className="text-zinc-400 max-w-md mx-auto mb-8">
-                      Your portfolio is empty. Publish your first application and reach thousands of users on AppVerse.
-                    </p>
-                    <button className="btn-primary" onClick={() => setTab('upload')}>
-                      <Plus size={18} /> Publish first app
-                    </button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    {myApps.map((a,i) => (
-                      <motion.div
-                        key={a.id}
-                        initial={{ opacity:0, y:15 }} animate={{ opacity:1, y:0 }}
-                        transition={{ delay: i*0.05 }}
-                        className="glass-card flex flex-col p-6 group hover:border-blue-500/30"
-                      >
-                        <div className="flex items-start gap-4 mb-4">
-                          <div className={`${getGradient(a.id)} shrink-0 flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-105`}
-                            style={{ width:56, height:56, borderRadius:16, fontSize:28 }}>
-                            {getCategoryIcon(a.category)}
-                          </div>
-                          <div className="flex-1 min-w-0 pt-1">
-                            <h3 className="font-bold text-lg text-white truncate">{a.name}</h3>
-                            <p className="text-[13px] text-zinc-400 font-medium">
-                              {a.category} &nbsp;·&nbsp; v{a.version}
-                            </p>
-                          </div>
-                          <span className="badge-green shrink-0 mt-1">Live</span>
-                        </div>
-                        <p className="text-[14px] text-zinc-400 leading-relaxed mb-6 line-clamp-2 flex-1">
-                          {a.description}
-                        </p>
-                        <div className="flex items-center justify-between text-[13px] font-medium pt-4 border-t border-white/10">
-                          <span className="flex items-center gap-1.5 text-zinc-400"><Download size={14}/> {(a.downloadCount||0).toLocaleString()}</span>
-                          <span className="flex items-center gap-1.5 text-yellow-500"><Star size={14} className="fill-current"/> 4.7</span>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            )}
-
-            {/* Analytics Tab */}
-            {tab==='analytics' && (
-              <motion.div key="analytics" initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, y:-10 }}>
-                <div className="glass-card p-8">
-                  <div className="flex items-center gap-4 mb-8">
-                    <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                      <BarChart2 size={24} className="text-emerald-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold text-white">App Analytics</h2>
-                      <p className="text-zinc-400">Compare performance and user sentiment</p>
-                    </div>
-                  </div>
-
-                  {myApps.length === 0 ? (
-                    <div className="text-center py-12 border border-white/5 border-dashed rounded-xl">
-                      <p className="text-zinc-400">No data to display. Publish an app first.</p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-6">
-                      {myApps.sort((a,b) => (b.downloadCount||0) - (a.downloadCount||0)).map(a => {
-                        const maxDl = Math.max(...myApps.map(x => x.downloadCount||0), 1);
-                        const pct = Math.round(((a.downloadCount||0) / maxDl) * 100);
-                        return (
-                          <div key={a.id} className="flex items-center gap-6">
-                            <div className="w-40 text-[14px] font-semibold text-white truncate">
-                              {a.name}
-                            </div>
-                            <div className="flex-1 h-3 bg-white/5 rounded-full overflow-hidden shadow-inner">
-                              <motion.div
-                                initial={{ width:0 }} animate={{ width:`${pct}%` }} transition={{ duration:1, ease:'easeOut' }}
-                                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400 shadow-[0_0_10px_rgba(59,130,246,0.5)]"
-                              />
-                            </div>
-                            <div className="w-20 text-right text-[14px] font-bold text-zinc-300">
-                              {(a.downloadCount||0).toLocaleString()}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {myApps.length > 0 && (
-                    <div className="mt-12 pt-8 border-t border-white/10">
-                      <h3 className="text-xl font-bold text-white mb-6">Reviews & Sentiment</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {myApps.map(a => {
-                          const revs = myReviews[a.id] || [];
-                          const pos = revs.filter(r => r.sentiment === 'POSITIVE').length;
-                          const neu = revs.filter(r => r.sentiment === 'NEUTRAL').length;
-                          const neg = revs.filter(r => r.sentiment === 'NEGATIVE').length;
-                          const tot = pos + neu + neg || 1;
-                          return (
-                            <div key={'rev'+a.id} className="bg-white/5 rounded-xl p-5 border border-white/5">
-                              <h4 className="font-bold text-white mb-4 flex items-center justify-between">
-                                {a.name}
-                                <span className="text-xs font-semibold text-zinc-500 bg-black/20 px-2 py-1 rounded-md">{revs.length} reviews</span>
-                              </h4>
-                              
-                              {/* Donut bar */}
-                              <div className="flex h-2 rounded-full overflow-hidden mb-6 shadow-inner">
-                                <div style={{ width:`${pos/tot*100}%` }} className="bg-emerald-500" />
-                                <div style={{ width:`${neu/tot*100}%` }} className="bg-zinc-500" />
-                                <div style={{ width:`${neg/tot*100}%` }} className="bg-red-500" />
-                              </div>
-                              
-                              {/* List */}
-                              <div className="flex flex-col gap-3 max-h-[300px] overflow-y-auto pr-2 no-scrollbar">
-                                {revs.length === 0 ? <p className="text-sm text-zinc-500 text-center py-4">No reviews yet.</p> : revs.map(r => (
-                                  <div key={r.id} className="p-4 bg-black/20 rounded-lg border border-white/5">
-                                    <div className="flex items-center flex-wrap gap-2 mb-2">
-                                      <span className="text-sm font-bold text-white">{r.userName}</span>
-                                      <span className="text-xs font-bold text-yellow-500 bg-yellow-500/10 px-1.5 py-0.5 rounded">{r.rating}★</span>
-                                      {r.sentiment === 'POSITIVE' && <span className="badge-green">Positive</span>}
-                                      {r.sentiment === 'NEGATIVE' && <span className="text-[10px] font-bold uppercase tracking-wider bg-red-500/10 text-red-400 px-2 py-0.5 rounded-full border border-red-500/20">Negative</span>}
-                                      {r.isFake && <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-500/10 text-orange-400 px-2 py-0.5 rounded-full border border-orange-500/20">Fake Detected</span>}
-                                    </div>
-                                    <p className="text-sm text-zinc-400">{r.reviewText}</p>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
-
-            {/* Publish form */}
-            {tab==='upload' && (
-              <motion.div key="upload" initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, y:-10 }}>
-                <div className="glass-card max-w-2xl p-8 md:p-10">
-                  {/* Section header */}
-                  <div className="flex items-center gap-4 mb-8">
-                    <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-                      <UploadCloud size={24} className="text-blue-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold text-white">Publish Application</h2>
-                      <p className="text-zinc-400">Fill in the details below to list your app on the marketplace.</p>
-                    </div>
-                  </div>
-
-                  <form onSubmit={submit} className="flex flex-col gap-6">
-                    {/* Name */}
-                    <div>
-                      <label className="block text-[14px] font-semibold text-zinc-300 mb-2">
-                        Application Name <span className="text-red-400">*</span>
-                      </label>
-                      <input value={form.name} onChange={ch('name')} required placeholder="e.g. TaskFlow Pro" />
-                    </div>
-
-                    {/* Category + Version */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                      <div>
-                        <label className="block text-[14px] font-semibold text-zinc-300 mb-2">Category</label>
-                        <select value={form.category} onChange={ch('category')}>
-                          {CATS.map(c => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[14px] font-semibold text-zinc-300 mb-2">Version</label>
-                        <input value={form.version} onChange={ch('version')} required placeholder="1.0.0" />
-                      </div>
-                    </div>
-
-                    {/* Description */}
-                    <div>
-                      <label className="block text-[14px] font-semibold text-zinc-300 mb-2">
-                        Description <span className="text-red-400">*</span>
-                      </label>
-                      <textarea value={form.description} onChange={ch('description')} required rows={4}
-                        placeholder="Describe what your app does, its key features, and who it's for…" />
-                    </div>
-
-                    {/* Release Notes */}
-                    <div>
-                      <label className="block text-[14px] font-semibold text-zinc-300 mb-2">
-                        Release Notes
-                      </label>
-                      <textarea value={form.releaseNotes} onChange={ch('releaseNotes')} rows={3}
-                        placeholder="What's new in this version?" />
-                    </div>
-
-                    {/* Live preview */}
-                    <AnimatePresence>
-                      {form.name.trim() && (
-                        <motion.div
-                          initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:'auto' }} exit={{ opacity:0, height:0 }}
-                          className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-5 overflow-hidden mt-2"
-                        >
-                          <p className="text-xs font-bold uppercase tracking-wider text-blue-400 mb-4">Live Preview</p>
-                          <div className="flex items-center gap-4">
-                            <div className={`${getGradient(1)} flex items-center justify-center w-14 h-14 rounded-2xl text-2xl shadow-lg shrink-0`}>
-                              {getCategoryIcon(form.category)}
-                            </div>
-                            <div>
-                              <p className="text-lg font-bold text-white">{form.name}</p>
-                              <p className="text-sm font-medium text-zinc-400">
-                                {form.category} &nbsp;·&nbsp; v{form.version}
-                              </p>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    <motion.button
-                      type="submit" whileTap={{ scale:0.98 }} disabled={saving}
-                      className="btn-primary w-full py-4 text-[16px] mt-4"
-                      style={{ opacity: saving ? 0.7 : 1 }}
-                    >
-                      {saving
-                        ? <><Loader2 size={18} className="animate-spin" /> Publishing to Marketplace…</>
-                        : <><UploadCloud size={18} /> Publish Application</>
-                      }
-                    </motion.button>
-                  </form>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+      {/* ── Stats ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+        <StatCard icon={Package}  label="Published Apps"   value={apps.length} />
+        <StatCard icon={Download} label="Downloads"        value={totalDownloads.toLocaleString()} />
+        <StatCard icon={CheckCircle} label="Active Users"  value={apps.length ? Math.round(totalDownloads * 0.42).toLocaleString() : 0} />
+        <StatCard icon={BarChart2} label="Revenue/Installs" value={apps.length ? `$${Math.round(totalDownloads * 0.08).toLocaleString()}` : '$0'} />
       </div>
+
+      {/* ── My Apps ── */}
+      <h2 className="text-xl font-bold text-[#f1f3f4] mb-6">Published Applications</h2>
+      {loading ? (
+        <div className="flex flex-col divide-y divide-[#2a3036] border-t border-b border-[#2a3036] mt-4">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="py-5 flex items-center justify-between gap-4 animate-pulse">
+              <div className="flex items-center gap-4 flex-1">
+                <div className="w-14 h-14 rounded-xl bg-[#202427] skeleton shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 bg-[#202427] skeleton w-1/4 rounded" />
+                  <div className="h-3 bg-[#202427] skeleton w-1/2 rounded" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : apps.length === 0 ? (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+          className="text-center py-20 min-w-0">
+          <div className="w-12 h-12 mx-auto rounded-full bg-[#202427] flex items-center justify-center mb-4 text-[#9aa0a6]">
+            <Package size={20} />
+          </div>
+          <p className="text-lg font-bold text-[#f1f3f4] mb-1">No apps published yet</p>
+          <p className="text-[#9aa0a6] mb-6 text-sm">Create your first app to get started.</p>
+          <button onClick={() => setModal('create')} className="btn-primary">
+            <Plus size={16} /> Publish Your First App
+          </button>
+        </motion.div>
+      ) : (
+        <div className="flex flex-col divide-y divide-[#2a3036] border-t border-b border-[#2a3036] mt-4">
+          {apps.map((app, i) => (
+            <motion.div key={app.id}
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.03 }}
+              className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group hover:bg-[#121821]/35 px-3 transition-colors rounded-lg min-w-0"
+            >
+              <div className="flex items-center gap-4 min-w-0 flex-1">
+                <div className={`w-14 h-14 rounded-xl ${getGradient(app.id)} flex items-center justify-center text-2xl shrink-0 border border-[#2a3036]/30`}>
+                  {app.iconEmoji || '📦'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mb-0.5 min-w-0">
+                    <h3 className="font-bold text-[#f1f3f4] text-[15px] truncate min-w-0">{app.name}</h3>
+                    <span className="px-2 py-0.5 rounded-full bg-[#1b3a3c] text-[#80cbc4] text-[10px] font-bold uppercase tracking-wider shrink-0">v{app.version}</span>
+                  </div>
+                  <p className="text-[#9aa0a6] text-[13px] truncate mb-1 min-w-0">{app.category} · {app.description}</p>
+                  <div className="flex items-center gap-1.5 text-[#f1f3f4] text-[12px] font-semibold">
+                    <Download size={13} className="text-[var(--primary)] shrink-0" />
+                    <span>{(app.downloadCount || 0).toLocaleString()} <span className="text-[#9aa0a6] font-normal">downloads</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 shrink-0">
+                <button onClick={() => setModal(app)}
+                  className="px-4 py-2 rounded-lg bg-[#1a3b5c] text-[#8ab4f8] text-[13px] font-semibold hover:bg-[#204a75] transition-colors flex items-center gap-1.5 cursor-pointer">
+                  <Edit2 size={13} /> Edit
+                </button>
+                <button onClick={() => handleDelete(app.id, app.name)}
+                  className="px-4 py-2 rounded-lg bg-[#3c1e21] text-[#f28b82] text-[13px] font-semibold hover:bg-[#58252a] transition-colors flex items-center gap-1.5 cursor-pointer">
+                  <Trash2 size={13} /> Delete
+                </button>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Modal ── */}
+      <AnimatePresence>
+        {modal && (
+          <AppFormModal
+            editApp={modal === 'create' ? null : modal}
+            onClose={() => setModal(null)}
+            onSuccess={handleModalSuccess}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

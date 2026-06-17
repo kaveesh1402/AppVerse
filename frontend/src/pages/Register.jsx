@@ -31,10 +31,9 @@ const Register = () => {
   ];
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden bg-[#05050A]">
-      {/* Ambient background glows */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-purple-500/10 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-pink-500/10 blur-[120px] rounded-full pointer-events-none" />
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden bg-[#0F1214]">
+      {/* Ambient background blur */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-[var(--primary)]/5 blur-[120px] rounded-full pointer-events-none" />
       
       <motion.div
         initial={{ opacity: 0, y: 30 }}
@@ -46,24 +45,24 @@ const Register = () => {
         <div className="text-center mb-8">
           <motion.div 
             whileHover={{ scale: 1.05, rotate: -5 }}
-            className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white mx-auto mb-6 shadow-[0_0_30px_rgba(168,85,247,0.4)]"
+            className="w-16 h-16 rounded-2xl bg-[var(--primary)] flex items-center justify-center text-[#0F1214] mx-auto mb-6 shadow-md"
           >
             <LayoutTemplate size={32} />
           </motion.div>
-          <h1 className="text-3xl font-bold tracking-tight text-white mb-2">
+          <h1 className="text-3xl font-bold tracking-tight text-[#f1f3f4] mb-2">
             Create an Account
           </h1>
-          <p className="text-zinc-400 font-medium">
+          <p className="text-[#9aa0a6] font-medium">
             Join the AppVerse community today
           </p>
         </div>
 
-        <div className="glass-card p-8 md:p-10 shadow-[0_30px_60px_rgba(0,0,0,0.4)]">
+        <div className="bg-[#171b1e] rounded-[24px] p-8 md:p-10 border border-[#2a3036] shadow-[0_8px_30px_rgba(0,0,0,0.3)]">
           {/* Error */}
           {error && (
             <motion.div
               initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-              className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-6 flex items-center gap-2 justify-center text-red-400"
+              className="bg-red-950/25 border border-red-900/50 rounded-xl p-3 mb-6 flex items-center gap-2 justify-center text-red-400"
             >
               <AlertTriangle size={16} />
               <span className="text-[14px] font-medium">{error}</span>
@@ -73,38 +72,38 @@ const Register = () => {
           <form onSubmit={submit} className="flex flex-col gap-5">
             {/* Name */}
             <div>
-              <label className="block text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+              <label className="block text-[13px] font-bold uppercase tracking-wider text-[#9aa0a6] mb-2">
                 Full Name
               </label>
               <input type="text" required placeholder="John Appleseed"
                 value={form.name} onChange={set('name')} 
-                className="w-full bg-black/20 border border-white/10 rounded-xl p-3.5 text-[15px] text-white focus:outline-none focus:border-purple-500/50 transition-colors" 
+                className="w-full bg-[#202427] hover:bg-[#2a3036] focus:bg-[#1f2429] border border-[#2a3036] focus:border-[var(--primary)] rounded-xl p-3.5 text-[15px] text-[#f1f3f4] focus:outline-none focus:ring-2 focus:ring-[var(--primary-glow)] transition-all placeholder:text-[#9aa0a6]/40" 
               />
             </div>
 
             {/* Email */}
             <div>
-              <label className="block text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+              <label className="block text-[13px] font-bold uppercase tracking-wider text-[#9aa0a6] mb-2">
                 Email Address
               </label>
               <input type="email" required placeholder="you@example.com"
                 value={form.email} onChange={set('email')} 
-                className="w-full bg-black/20 border border-white/10 rounded-xl p-3.5 text-[15px] text-white focus:outline-none focus:border-purple-500/50 transition-colors" 
+                className="w-full bg-[#202427] hover:bg-[#2a3036] focus:bg-[#1f2429] border border-[#2a3036] focus:border-[var(--primary)] rounded-xl p-3.5 text-[15px] text-[#f1f3f4] focus:outline-none focus:ring-2 focus:ring-[var(--primary-glow)] transition-all placeholder:text-[#9aa0a6]/40" 
               />
             </div>
 
             {/* Password */}
             <div>
-              <label className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
-                Password <span className="text-[11px] font-medium normal-case tracking-normal text-zinc-500">(min. 6 chars)</span>
+              <label className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-[#9aa0a6] mb-2">
+                Password <span className="text-[11px] font-medium normal-case tracking-normal text-[#9aa0a6]/50">(min. 6 chars)</span>
               </label>
               <div className="relative">
                 <input type={show ? 'text' : 'password'} required placeholder="••••••••"
                   value={form.password} onChange={set('password')}
-                  className="w-full bg-black/20 border border-white/10 rounded-xl p-3.5 pr-12 text-[15px] text-white focus:outline-none focus:border-purple-500/50 transition-colors" 
+                  className="w-full bg-[#202427] hover:bg-[#2a3036] focus:bg-[#1f2429] border border-[#2a3036] focus:border-[var(--primary)] rounded-xl p-3.5 pr-12 text-[15px] text-[#f1f3f4] focus:outline-none focus:ring-2 focus:ring-[var(--primary-glow)] transition-all placeholder:text-[#9aa0a6]/40" 
                 />
                 <button type="button" onClick={() => setShow(s => !s)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors">
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#9aa0a6]/65 hover:text-[#f1f3f4] transition-colors">
                   {show ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
@@ -112,7 +111,7 @@ const Register = () => {
 
             {/* Role */}
             <div className="mt-2">
-              <label className="block text-[13px] font-bold uppercase tracking-wider text-zinc-400 mb-3">
+              <label className="block text-[13px] font-bold uppercase tracking-wider text-[#9aa0a6] mb-3">
                 Account Type
               </label>
               <div className="grid grid-cols-2 gap-4">
@@ -122,15 +121,15 @@ const Register = () => {
                     onClick={() => setForm(f => ({ ...f, role: r.id }))}
                     className={`flex flex-col items-center p-4 rounded-xl transition-all duration-300 border ${
                       form.role === r.id 
-                        ? 'bg-purple-500/10 border-purple-500/40 shadow-[0_0_15px_rgba(168,85,247,0.2)]' 
-                        : 'bg-black/20 border-white/10 hover:border-white/20'
+                        ? 'bg-[#1c3524] border-[var(--primary)] text-[#81c995] shadow-[0_4px_12px_rgba(52,168,83,0.2)]' 
+                        : 'bg-[#202427] border-[#2a3036] hover:bg-[#2a3036] hover:border-[#3e4750] text-[#9aa0a6]'
                     }`}
                   >
-                    <r.icon size={24} className={`mb-3 ${form.role === r.id ? 'text-purple-400' : 'text-zinc-500'}`} />
-                    <span className={`text-[14px] font-bold mb-1 ${form.role === r.id ? 'text-white' : 'text-zinc-400'}`}>
+                    <r.icon size={24} className={`mb-3 ${form.role === r.id ? 'text-[#81c995]' : 'text-gray-500'}`} />
+                    <span className={`text-[14px] font-bold mb-1 ${form.role === r.id ? 'text-[#81c995]' : 'text-[#9aa0a6]'}`}>
                       {r.label}
                     </span>
-                    <span className="text-[11px] text-zinc-500 text-center leading-tight">
+                    <span className={`text-[11px] text-center leading-tight ${form.role === r.id ? 'text-[#81c995]/80' : 'text-[#9aa0a6]/60'}`}>
                       {r.desc}
                     </span>
                   </motion.button>
@@ -141,12 +140,12 @@ const Register = () => {
             {/* Submit */}
             <motion.button
               type="submit" whileTap={{ scale: 0.98 }} disabled={loading}
-              className="bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-500 hover:to-pink-400 text-white font-bold rounded-xl w-full py-4 text-[16px] mt-4 shadow-[0_0_20px_rgba(168,85,247,0.3)] hover:shadow-[0_0_30px_rgba(168,85,247,0.5)] border border-purple-400/50 transition-all duration-300"
+              className="btn-primary w-full py-4 rounded-xl text-[16px] mt-4 shadow-sm"
               style={{ opacity: loading ? 0.7 : 1 }}
             >
               {loading 
                 ? <span className="flex items-center justify-center gap-2">
-                    <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    <div className="w-5 h-5 rounded-full border-2 border-slate-900/30 border-t-slate-950 animate-spin" />
                     Creating account…
                   </span>
                 : 'Create Account'
@@ -155,9 +154,9 @@ const Register = () => {
           </form>
         </div>
         
-        <p className="text-center text-[14px] text-zinc-500 mt-8 font-medium">
+        <p className="text-center text-[14px] text-[#9aa0a6] mt-8 font-medium">
           Already have an account?{' '}
-          <Link to="/login" className="text-white hover:text-purple-400 font-bold transition-colors">Sign in here</Link>
+          <Link to="/login" className="text-[var(--primary)] hover:text-[var(--primary-hover)] font-bold transition-colors">Sign in here</Link>
         </p>
       </motion.div>
     </div>

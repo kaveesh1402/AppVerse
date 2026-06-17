@@ -18,11 +18,33 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
 
+# ── JWT ────────────────────────────────────────────────────────────────────────
 app:
   jwt:
     secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
     expirationMs: 86400000
 
+# ── Gemini AI ──────────────────────────────────────────────────────────────────
 gemini:
   api:
     key: ${GEMINI_API_KEY:default-key}
+
+# ── Logging ────────────────────────────────────────────────────────────────────
+logging:
+  config: classpath:logback-spring.xml
+  level:
+    com.appverse: DEBUG
+    org.springframework.security: WARN
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql: TRACE
+
+# ── Swagger / SpringDoc OpenAPI ────────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    try-it-out-enabled: true
+  show-actuator: false

@@ -1,94 +1,70 @@
 package com.appverse.backend.controller;
 
+import com.appverse.backend.dto.ReviewDTO;
 import com.appverse.backend.dto.response.MessageResponse;
-import com.appverse.backend.entity.App;
-import com.appverse.backend.entity.Review;
-import com.appverse.backend.entity.User;
-import com.appverse.backend.exception.ResourceNotFoundException;
-import com.appverse.backend.repository.AppRepository;
-import com.appverse.backend.repository.ReviewRepository;
-import com.appverse.backend.repository.UserRepository;
-import com.appverse.backend.service.GeminiService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.appverse.backend.service.ReviewService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
+/**
+ * REST controller for review operations.
+ * Supports reading reviews publicly and submitting/deleting with authentication.
+ */
+@Slf4j
 @RestController
 @RequestMapping("/api/reviews")
+@RequiredArgsConstructor
+@Tag(name = "Reviews", description = "App reviews with AI-powered sentiment analysis and fake detection")
 public class ReviewController {
 
-    @Autowired
-    private ReviewRepository reviewRepository;
+    private final ReviewService reviewService;
 
-    @Autowired
-    private AppRepository appRepository;
-
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private GeminiService geminiService;
-
+    @Operation(summary = "Get all reviews for an app")
     @GetMapping("/app/{appId}")
-    public ResponseEntity<List<Map<String, Object>>> getReviewsForApp(@PathVariable Long appId) {
-        List<Map<String, Object>> reviews = reviewRepository.findByAppId(appId).stream()
-                .map(r -> {
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("id", r.getId());
-                    m.put("reviewText", r.getReviewText());
-                    m.put("rating", r.getRating());
-                    m.put("sentiment", r.getSentiment());
-                    m.put("confidenceScore", r.getConfidenceScore());
-                    m.put("isFake", r.getIsFake());
-                    m.put("predictedRating", r.getPredictedRating());
-                    m.put("userName", r.getUser() != null ? r.getUser().getName() : "Anonymous");
-                    return m;
-                })
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(reviews);
+    public ResponseEntity<List<ReviewDTO>> getReviewsForApp(@PathVariable Long appId) {
+        log.debug("GET /api/reviews/app/{}", appId);
+        return ResponseEntity.ok(reviewService.getReviewsByAppId(appId));
     }
 
+    @Operation(summary = "Submit a new review with AI analysis",
+            description = "Runs sentiment analysis, fake detection, and rating prediction via Gemini AI",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Review submitted and analyzed"),
+            @ApiResponse(responseCode = "400", description = "Validation failed"),
+            @ApiResponse(responseCode = "404", description = "App or User not found")
+    })
     @PostMapping("/add")
-    @PreAuthorize("hasRole('USER') or hasRole('DEVELOPER') or hasRole('ADMIN')")
-    public ResponseEntity<MessageResponse> addReview(
-            @RequestParam Long appId,
-            @RequestParam Long userId,
-            @RequestBody Review reviewRequest) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ReviewDTO> addReview(@Valid @RequestBody ReviewDTO reviewDTO) {
+        log.info("POST /api/reviews/add — app ID: {}", reviewDTO.getAppIdRequest());
+        ReviewDTO saved = reviewService.submitReview(reviewDTO);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
 
-        App app = appRepository.findById(appId)
-                .orElseThrow(() -> new ResourceNotFoundException("App not found"));
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        String reviewText = reviewRequest.getReviewText();
-
-        // ── AI Analysis ──────────────────────────────────────────────────────
-        String sentiment    = geminiService.analyzeSentiment(reviewText);
-        boolean isFake      = geminiService.detectFakeReview(reviewText);
-        int predictedRating = geminiService.predictRating(reviewText);
-
-        Review review = Review.builder()
-                .reviewText(reviewText)
-                .rating(reviewRequest.getRating())
-                .sentiment(sentiment)
-                .confidenceScore(0.92)
-                .isFake(isFake)
-                .predictedRating(predictedRating)
-                .app(app)
-                .user(user)
-                .build();
-
-        reviewRepository.save(review);
-
-        String msg = String.format(
-                "Review submitted. Sentiment: %s | Predicted rating: %d★ | Fake: %s",
-                sentiment, predictedRating, isFake ? "⚠️ Flagged" : "✅ Genuine");
-        return ResponseEntity.ok(new MessageResponse(msg));
+    @Operation(summary = "Delete a review (owner or admin)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @DeleteMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<MessageResponse> deleteReview(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        log.info("DELETE /api/reviews/{} by '{}'", id, userDetails.getUsername());
+        reviewService.deleteReview(id, userDetails.getUsername());
+        return ResponseEntity.ok(new MessageResponse("Review deleted successfully."));
     }
 }

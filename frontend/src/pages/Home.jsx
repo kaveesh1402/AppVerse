@@ -1,121 +1,139 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, TrendingUp, Zap, Star, ChevronRight, Download } from 'lucide-react';
-import api from '../services/api';
+import { Search, Star } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import appService from '../services/appService';
 import AppCard from '../components/AppCard';
 import { getGradient, getCategoryIcon } from '../components/Navbar';
 
-const CATS = ['All','Productivity','Design','Developer Tools','Finance','Education','Health & Fitness','Entertainment','Security','Weather','Media'];
+const CATS = ['All', 'Productivity', 'Design', 'Developer Tools', 'Finance', 'Education', 'Health & Fitness', 'Entertainment', 'Security', 'Weather', 'Media'];
+const RATINGS = [4.9, 4.7, 4.5, 4.8, 4.6, 4.7, 4.9, 4.5, 4.3, 4.8];
 
-/* ─── Featured Hero Card ──────────────────────────────────────────── */
-const HeroCard = ({ app }) => {
-  if (!app) return null;
+/* ─────────────────────────────────────────────────────────────────────
+   FeaturedCard
+   Premium card: 320×196px. No fake mockups. No empty frames.
+   Icon + meta top-left. Description centre. Rating + Install bottom.
+   ──────────────────────────────────────────────────────────────────── */
+const FeaturedCard = ({ app }) => {
+  const navigate = useNavigate();
+  const gradient = getGradient(app.id);
+  const icon     = getCategoryIcon(app.category);
+  const rating   = RATINGS[(app.id - 1) % RATINGS.length] ?? 4.5;
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      className="relative overflow-hidden mb-16 group cursor-pointer"
-      style={{
-        borderRadius: 'var(--r-xl)',
-        background: 'linear-gradient(135deg, rgba(20,20,35,0.8) 0%, rgba(10,10,20,0.9) 100%)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        boxShadow: '0 20px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)',
-      }}
+    <div
+      onClick={() => navigate(`/apps/${app.id}`)}
+      className="shrink-0 cursor-pointer select-none bg-[#121821] border border-[#202a37] rounded-xl hover:border-[#2e3c4e] transition-colors duration-150 overflow-hidden box-border"
+      style={{ width: 320, height: 196 }}
     >
-      {/* Ambient background glows */}
-      <div className="absolute inset-0 pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity duration-700"
-        style={{ background: 'radial-gradient(circle at 20% 50%, rgba(59,130,246,0.15) 0%, transparent 60%)' }} />
-      <div className="absolute inset-0 pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity duration-700 delay-100"
-        style={{ background: 'radial-gradient(circle at 80% 20%, rgba(139,92,246,0.15) 0%, transparent 60%)' }} />
+      {/* Inner padding via flex column */}
+      <div className="flex flex-col h-full p-4 gap-0">
 
-      <div className="relative flex flex-col md:flex-row items-center md:items-stretch gap-8 md:gap-12 p-8 md:p-12">
-        {/* App icon */}
-        <motion.div
-          whileHover={{ scale: 1.05, rotate: -2 }}
-          transition={{ type: "spring", stiffness: 300, damping: 20 }}
-          className={`${getGradient(app.id)} shrink-0 flex items-center justify-center relative`}
-          style={{ width: 120, height: 120, borderRadius: 28, fontSize: 56, boxShadow: '0 15px 35px rgba(0,0,0,0.3)' }}
-        >
-          {getCategoryIcon(app.category)}
-          <div className="absolute inset-0 rounded-[28px] border border-white/20 pointer-events-none" />
-        </motion.div>
-
-        {/* Text block */}
-        <div className="flex-1 flex flex-col justify-center text-center md:text-left min-w-0">
-          <div className="flex items-center justify-center md:justify-start gap-3 mb-4">
-            <span className="badge-green bg-emerald-500/10 text-emerald-400 border-emerald-500/20 flex items-center gap-1.5 px-3 py-1">
-              <Zap size={12} className="fill-current" /> App of the week
-            </span>
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{app.category}</span>
+        {/* Row 1 — Icon + Name/Category (48px icon, tight text) */}
+        <div className="flex items-center gap-3 shrink-0">
+          <div className={`w-12 h-12 rounded-xl ${gradient} flex items-center justify-center text-[22px] shrink-0`}>
+            {icon}
           </div>
-          
-          <h2 className="font-bold text-white mb-3 tracking-tight"
-            style={{ fontSize: 'clamp(28px, 5vw, 42px)', lineHeight: 1.1 }}>
-            {app.name}
-          </h2>
-          
-          <p className="mb-8 leading-relaxed text-zinc-400 text-[15px] md:text-[16px] max-w-2xl line-clamp-2 md:line-clamp-3">
-            {app.description}
-          </p>
-          
-          <div className="flex flex-col sm:flex-row items-center gap-5 mt-auto">
-            <button className="btn-primary w-full sm:w-auto px-8 py-3 text-[15px]">
-              <Download size={18} /> Get · Free
-            </button>
-            <div className="flex items-center gap-4 text-sm">
-              <div className="flex items-center gap-1.5 bg-white/5 rounded-full px-3 py-1.5 border border-white/5">
-                <Star size={14} className="fill-yellow-500 text-yellow-500" />
-                <span className="font-semibold text-white">4.9</span>
-              </div>
-              <span className="text-zinc-500 font-medium">
-                {((app.downloadCount || 0) / 1000).toFixed(1)}K+ downloads
-              </span>
-            </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-semibold text-[#FFFFFF] truncate leading-tight">
+              {app.name}
+            </h3>
+            <p className="text-[12px] text-[#9AA4B2] truncate mt-0.5">
+              {app.category} · {app.developerName || 'AppVerse Dev'}
+            </p>
           </div>
         </div>
+
+        {/* Row 2 — Description (fills remaining space, 3-line clamp) */}
+        <p className="text-[13px] text-[#9AA4B2] leading-[1.55] mt-3 mb-0 overflow-hidden flex-1 line-clamp-3">
+          {app.description}
+        </p>
+
+        {/* Row 3 — Rating + Install (pinned to bottom, 32px height) */}
+        <div className="flex items-center justify-between shrink-0 pt-3 mt-auto border-t border-[#202a37]/60">
+          <div className="flex items-center gap-1.5">
+            <Star size={12} className="fill-yellow-400 text-yellow-400 shrink-0" />
+            <span className="text-[13px] font-semibold text-[#FFFFFF]">{rating}</span>
+            <span className="text-[12px] text-[#9AA4B2] ml-1">Free</span>
+          </div>
+          <button
+            className="w-[80px] h-8 bg-[var(--primary)] hover:bg-[var(--primary-h)] text-[#0f1214] rounded-full text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center shrink-0"
+            onClick={(e) => { e.stopPropagation(); navigate(`/apps/${app.id}`); }}
+          >
+            Install
+          </button>
+        </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 
-/* ─── Trending Row Item ────────────────────────────────────────────── */
-const TrendRow = ({ app, rank, delay }) => (
-  <motion.div
-    initial={{ opacity: 0, x: -20 }}
-    animate={{ opacity: 1, x: 0 }}
-    transition={{ delay, duration: 0.5, ease: "easeOut" }}
-    className="glass-card flex items-center gap-4 cursor-pointer p-4 group"
-  >
-    <span className="font-bold text-xl text-zinc-600 w-6 text-center tabular-nums group-hover:text-blue-400 transition-colors">
-      {rank}
-    </span>
-    <div
-      className={`${getGradient(app.id)} shrink-0 flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-110`}
-      style={{ width: 48, height: 48, borderRadius: 14, fontSize: 24 }}
-    >
-      {getCategoryIcon(app.category)}
-    </div>
-    <div className="flex-1 min-w-0">
-      <p className="font-semibold text-[15px] text-white truncate group-hover:text-blue-400 transition-colors">{app.name}</p>
-      <p className="text-[13px] text-zinc-500">{app.category}</p>
-    </div>
-    <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 -translate-x-2 group-hover:translate-x-0">
-      <ChevronRight size={16} className="text-white" />
-    </div>
-  </motion.div>
-);
+/* ─────────────────────────────────────────────────────────────────────
+   FeaturedSection
+   Title: 28px bold (larger than normal section titles for hierarchy).
+   Horizontal scroll carousel, no fake containers around it.
+   ──────────────────────────────────────────────────────────────────── */
+const FeaturedSection = ({ apps }) => {
+  if (!apps || apps.length === 0) return null;
+  return (
+    <section style={{ marginBottom: 48 }}>
+      <h2 style={{ fontSize: 28, fontWeight: 700, color: '#FFFFFF', letterSpacing: '-0.02em', marginBottom: 16 }}>
+        Featured Apps
+      </h2>
+      <div className="flex gap-3 overflow-x-auto no-scrollbar snap-x">
+        {apps.map(a => (
+          <div key={a.id} className="snap-start shrink-0">
+            <FeaturedCard app={a} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
 
-/* ─── Home Page ────────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────────────
+   AppSection
+   Title: 20px semibold (clearly subordinate to Featured 28px).
+   8-col grid of contained vertical AppCards.
+   ──────────────────────────────────────────────────────────────────── */
+const AppSection = ({ title, apps }) => {
+  const navigate = useNavigate();
+  if (!apps || apps.length === 0) return null;
+  return (
+    <section style={{ marginBottom: 48 }}>
+      <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 600, color: '#FFFFFF', letterSpacing: '-0.01em' }}>
+          {title}
+        </h2>
+        <button
+          onClick={() => navigate('/apps')}
+          className="text-[13px] text-[var(--primary)] font-semibold hover:text-[var(--primary-h)] transition-colors cursor-pointer"
+        >
+          View all →
+        </button>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-6 gap-3">
+        {apps.slice(0, 6).map(a => (
+          <AppCard key={a.id} app={a} />
+        ))}
+      </div>
+    </section>
+  );
+};
+
+/* ─────────────────────────────────────────────────────────────────────
+   Home Page
+   ──────────────────────────────────────────────────────────────────── */
 const Home = () => {
-  const [apps, setApps]           = useState([]);
-  const [filtered, setFiltered]   = useState([]);
-  const [cat, setCat]             = useState('All');
-  const [q, setQ]                 = useState('');
-  const [loading, setLoading]     = useState(true);
+  const [apps, setApps]         = useState([]);
+  const [filtered, setFiltered] = useState([]);
+  const [cat, setCat]           = useState('All');
+  const [loading, setLoading]   = useState(true);
+  const [searchParams]          = useSearchParams();
+  const q                       = searchParams.get('q') || '';
 
   useEffect(() => {
-    api.get('/apps/public/all')
+    appService.getAllApps()
       .then(r => { setApps(r.data); setFiltered(r.data); })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -124,161 +142,109 @@ const Home = () => {
   useEffect(() => {
     let r = apps;
     if (cat !== 'All') r = r.filter(a => a.category === cat);
-    if (q.trim())      r = r.filter(a =>
-      a.name?.toLowerCase().includes(q.toLowerCase()) ||
-      a.description?.toLowerCase().includes(q.toLowerCase())
-    );
+    if (q.trim()) {
+      r = r.filter(a =>
+        a.name?.toLowerCase().includes(q.toLowerCase()) ||
+        a.description?.toLowerCase().includes(q.toLowerCase())
+      );
+    }
     setFiltered(r);
   }, [cat, q, apps]);
 
-  const trending = [...apps].sort((a,b) => (b.downloadCount||0) - (a.downloadCount||0)).slice(0, 4);
-  const featured = apps.find(a => a.name === 'StreamDeck Mobile') || apps[6];
+  const trending    = [...apps].sort((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0)).slice(0, 8);
+  const newReleases = [...apps].reverse().slice(0, 8);
+  const recommended = [...apps].sort(() => 0.5 - Math.random()).slice(0, 8);
+  const topRated    = [...apps].slice(0, 8);
+  const featured    = apps.slice(0, 6);
 
   return (
-    <div className="max-w-7xl mx-auto px-6 pb-24">
+    <div className="global-container animate-fade-in min-w-0" style={{ paddingTop: 24, paddingBottom: 96 }}>
 
-      {/* ── Hero ─────────────────────────────────────────────────── */}
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-        className="pt-24 pb-20 text-center relative"
-      >
-        {/* Background glow for hero section */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-blue-500/20 blur-[120px] rounded-full pointer-events-none" />
-
-        {/* AI badge */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          className="inline-flex items-center gap-2 mb-8 bg-blue-500/10 border border-blue-500/20 rounded-full px-4 py-1.5"
-        >
-          <Zap size={14} className="text-blue-400 fill-blue-400" />
-          <span className="text-sm font-semibold text-blue-400 tracking-wide">Powered by Gemini AI</span>
-        </motion.div>
-
-        {/* Headline */}
-        <h1 className="hero-title mb-6 mx-auto max-w-4xl">
-          <span className="grad-text">The premium </span>
-          <span className="grad-text-primary">app ecosystem</span>
-        </h1>
-
-        {/* Subtext */}
-        <p className="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto mb-10 font-medium leading-relaxed">
-          Discover, download, and deploy the world's most powerful applications, beautifully curated for professionals.
-        </p>
-
-        {/* Search bar */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.5 }}
-          className="relative max-w-2xl mx-auto group"
-        >
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-500 rounded-2xl blur opacity-20 group-hover:opacity-40 transition-opacity duration-500" />
-          <div className="relative bg-[#0a0a14] border border-white/10 rounded-2xl p-2 flex items-center shadow-2xl">
-            <Search size={20} className="text-zinc-400 ml-4 mr-2" />
-            <input
-              type="text"
-              placeholder="Search apps, categories, or developers..."
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              className="w-full bg-transparent border-none outline-none text-white text-lg px-2 py-3 placeholder:text-zinc-600 focus:ring-0"
-              style={{ boxShadow: 'none' }}
-            />
-            <div className="hidden sm:flex items-center gap-2 mr-2">
-              <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/5 border border-white/10 text-xs font-semibold text-zinc-400">
-                ⌘ K
-              </kbd>
-            </div>
-          </div>
-        </motion.div>
-      </motion.div>
-
-      {/* ── Featured banner ───────────────────────────────────────── */}
-      <HeroCard app={featured} />
-
-      {/* ── Trending ──────────────────────────────────────────────── */}
-      <section className="mb-16">
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center border border-orange-500/20">
-              <TrendingUp size={20} className="text-orange-500" />
-            </div>
-            <h2 className="text-3xl font-bold tracking-tight text-white">Trending Now</h2>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {trending.map((a,i) => <TrendRow key={a.id} app={a} rank={i+1} delay={i*0.1} />)}
-        </div>
-      </section>
-
-      <div className="w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent my-16" />
-
-      {/* ── Category filters ──────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-        <div className="flex items-center gap-3">
-          <h2 className="text-3xl font-bold tracking-tight text-white">
-            {cat === 'All' ? 'Discover Apps' : cat}
-          </h2>
-          <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-sm font-medium text-zinc-400">
-            {filtered.length}
-          </span>
-        </div>
-        
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2 -mx-6 px-6 md:mx-0 md:px-0">
+      {/* ── Category Chips ──────────────────────────────────────────── */}
+      {!q && (
+        <div className="no-scrollbar flex gap-2 overflow-x-auto min-w-0" style={{ height: 32, marginBottom: 24 }}>
           {CATS.map(c => (
             <button
               key={c}
               onClick={() => setCat(c)}
-              className={`whitespace-nowrap px-5 py-2 rounded-full text-[14px] font-medium transition-all duration-300 border ${
-                cat === c 
-                  ? 'bg-blue-500 text-white border-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.3)]' 
-                  : 'bg-white/5 text-zinc-400 border-white/5 hover:bg-white/10 hover:text-white'
+              className={`whitespace-nowrap px-4 rounded-full text-[13px] font-medium border cursor-pointer select-none shrink-0 transition-colors duration-150 flex items-center h-8 ${
+                cat === c
+                  ? 'bg-[var(--primary)] text-[#0f1214] border-[var(--primary)]'
+                  : 'bg-transparent text-[#9AA4B2] border-[#202a37] hover:border-[#2e3c4e] hover:text-[#FFFFFF]'
               }`}
             >
-              {c === 'All' ? '✦ All Categories' : c}
+              {c}
             </button>
           ))}
         </div>
-      </div>
+      )}
 
-      {/* ── App grid ──────────────────────────────────────────────── */}
-      <section>
-        <AnimatePresence mode="wait">
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {[...Array(8)].map((_,i) => (
-                <div key={i} className="animate-pulse bg-white/5 rounded-[24px] border border-white/5 h-[320px]" />
+      {/* ── Loading skeletons ────────────────────────────────────────── */}
+      {loading ? (
+        <div>
+          <div style={{ marginBottom: 48 }}>
+            <div className="skeleton h-6 w-44 rounded mb-4 animate-pulse" />
+            <div className="flex gap-3">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="skeleton shrink-0 rounded-xl animate-pulse" style={{ width: 320, height: 196 }} />
               ))}
             </div>
-          ) : filtered.length === 0 ? (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center py-32 rounded-3xl border border-white/5 border-dashed bg-white/[0.02]"
-            >
-              <div className="w-20 h-20 mx-auto rounded-full bg-white/5 flex items-center justify-center mb-6">
-                <Search size={32} className="text-zinc-500" />
+          </div>
+          {[0, 1].map(s => (
+            <div key={s} style={{ marginBottom: 48 }}>
+              <div className="skeleton h-5 w-36 rounded animate-pulse" style={{ marginBottom: 16 }} />
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-6 gap-3">
+                {[...Array(6)].map((_, i) => (
+                  <div key={i} className="skeleton rounded-xl animate-pulse" style={{ height: 152 }} />
+                ))}
               </div>
-              <p className="text-2xl font-bold text-white mb-2">No apps found</p>
-              <p className="text-zinc-400">Try adjusting your search query or category filter</p>
-            </motion.div>
-          ) : (
+            </div>
+          ))}
+        </div>
+      ) : (
+        <AnimatePresence mode="wait">
+          {/* ── Search / Category results ─────────────────────────── */}
+          {q || cat !== 'All' ? (
             <motion.div
-              key={cat + q}
+              key="results"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.3 }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+              transition={{ duration: 0.18 }}
             >
-              {filtered.map((a, i) => <AppCard key={a.id} app={a} index={i} />)}
+              <h2 style={{ fontSize: 20, fontWeight: 600, color: '#FFFFFF', marginBottom: 24 }}>
+                {q ? `Results for "${q}"` : `${cat} Apps`}
+              </h2>
+              {filtered.length === 0 ? (
+                <div className="text-center" style={{ paddingTop: 80, paddingBottom: 80 }}>
+                  <div className="w-12 h-12 mx-auto rounded-full bg-[#121821] border border-[#202a37] flex items-center justify-center mb-4">
+                    <Search size={20} className="text-[#9AA4B2]" />
+                  </div>
+                  <p className="text-[15px] font-semibold text-[#FFFFFF] mb-1">No results found</p>
+                  <p className="text-[#9AA4B2] text-[13px]">Try a different search term or category</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-6 gap-3">
+                  {filtered.map(a => <AppCard key={a.id} app={a} />)}
+                </div>
+              )}
+            </motion.div>
+          ) : (
+            /* ── Default home view ──────────────────────────────── */
+            <motion.div
+              key="home"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.18 }}
+            >
+              <FeaturedSection apps={featured} />
+              <AppSection title="Trending Apps"  apps={trending} />
+              <AppSection title="AI Recommended" apps={recommended} />
+              <AppSection title="New Releases"   apps={newReleases} />
+              <AppSection title="Top Rated"      apps={topRated} />
             </motion.div>
           )}
         </AnimatePresence>
-      </section>
+      )}
     </div>
   );
 };
